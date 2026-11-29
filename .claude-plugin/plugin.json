@@ -1,6 +1,6 @@
 {
   "name": "speclint",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Lint requirements and user stories (English/German), review findings with Haiku subagents and write graded results as JSON",
   "author": {
     "name": "Michael Dold"
