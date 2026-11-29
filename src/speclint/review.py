@@ -133,7 +133,8 @@ def merge(
                 if (
                     not isinstance(i, int)
                     or not 0 <= i < len(req["findings"])
-                    or v.get("verdict") not in VERDICTS
+                    or not isinstance(v.get("verdict"), str)
+                    or v["verdict"] not in VERDICTS
                     # guards against reviews of an earlier run whose finding i was another rule
                     or v.get("rule") != req["findings"][i]["rule"]
                 ):
@@ -160,7 +161,7 @@ def merge(
             if valid_unsure := [u for u in allowed if u in unsure]:
                 req["review"]["unsure"] = valid_unsure
             if "kind" in rv:
-                if rv["kind"] not in KINDS:
+                if not isinstance(rv["kind"], str) or rv["kind"] not in KINDS:
                     problems.append(f"{path}: {req['id']}: invalid kind {rv['kind']!r}")
                 elif not needs_kind(req):
                     # an obligation verb or the input file already decided
@@ -195,7 +196,9 @@ def _align_spec_verdicts(reqs: list[dict]) -> None:
                 group = frozenset([key, *(x["key"] for x in f.get("related", []))])
             elif f["rule"] == "undefined-acronym":
                 group = f["match"]
-            else:  # decimal-format, unit-system: one style mismatch across the spec
+            elif f["rule"] == "decimal-format":  # found per language
+                group = r["lang"]
+            else:  # unit-system: one mismatch across the spec
                 group = None
             groups[f["rule"], group].append(f)
     for fs in groups.values():

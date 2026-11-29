@@ -107,6 +107,8 @@ def main(argv: list[str] | None = None) -> int:
     if a.cmd in ("batches", "merge"):
         try:
             doc = json.loads(a.results.read_text(encoding="utf-8"))
+            if not isinstance(doc, dict) or "requirements" not in doc:
+                raise ValueError("not a speclint results file")
         except (OSError, ValueError) as e:
             print(f"error: {a.results}: {e}", file=sys.stderr)
             return 2

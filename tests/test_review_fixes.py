@@ -3,11 +3,13 @@
 import json
 
 import pytest
+from conftest import item_only
 
 from speclint.checks import Requirement, check, report
 from speclint.cli import main
 from speclint.ears import ears_pattern
 from speclint.profiles import load_profile
+from speclint.review import merge
 
 
 def findings(texts, profile="system", ears=False, lang="auto"):
@@ -132,3 +134,88 @@ def test_unreadable_results_exit_2_and_stay_untouched(tmp_path, capsys, cmd):
     assert "error:" in capsys.readouterr().err
     assert results.read_text() == "{broken"
     assert main([cmd, str(tmp_path / "missing.json"), *args]) == 2
+
+
+@pytest.mark.parametrize(
+    "rv",
+    [
+        {"findings": [{"index": 0, "rule": "vague-term", "verdict": ["confirmed"]}]},
+        {"findings": [], "kind": ["requirement"]},
+    ],
+)
+def test_unhashable_verdict_or_kind_is_reported_not_a_crash(tmp_path, rv):
+    p = item_only("customer")
+    d = report(check([Requirement("R1", "The ECU shall respond fast.")], "en", p), p)
+    f = tmp_path / "a.review.json"
+    f.write_text(json.dumps({"reviews": [{"key": 0, "id": "R1", **rv}]}))
+    _, problems = merge(d, [f])
+    assert problems
+
+
+@pytest.mark.parametrize("cmd", ["merge", "batches"])
+def test_json_that_is_not_results_exits_2(tmp_path, capsys, cmd):
+    results = tmp_path / "batch-001.json"
+    results.write_text('{"reviews": []}')
+    args = [str(results)] if cmd == "merge" else ["--out", str(tmp_path / "b")]
+    assert main([cmd, str(results), *args]) == 2
+    assert "error:" in capsys.readouterr().err
+
+
+def test_decimal_verdicts_align_per_language(tmp_path):
+    p = load_profile("system")
+    p.labels = []
+    reqs = [
+        Requirement("E1", "The supply shall be 1.5 V."),
+        Requirement("E2", "The supply shall be 2.5 V."),
+        Requirement("E3", "The supply shall be 3,5 V."),
+        Requirement("G1", "Die Spannung muss 1,5 V betragen."),
+        Requirement("G2", "Die Spannung muss 2,5 V betragen."),
+        Requirement("G3", "Die Spannung muss 3.5 V betragen."),
+    ]
+    d = report(check(reqs, "auto", p), p)
+    keys = {
+        r["id"]: (k, i)
+        for k, r in enumerate(d["requirements"])
+        for i, f in enumerate(r["findings"])
+        if f["rule"] == "decimal-format"
+    }
+    assert set(keys) == {"E3", "G3"}
+    f = tmp_path / "a.review.json"
+    f.write_text(
+        json.dumps(
+            {
+                "reviews": [
+                    {
+                        "key": keys[rid][0],
+                        "id": rid,
+                        "findings": [
+                            {
+                                "index": keys[rid][1],
+                                "rule": "decimal-format",
+                                "verdict": v,
+                            }
+                        ],
+                    }
+                    for rid, v in (("E3", "confirmed"), ("G3", "dismissed"))
+                ]
+            }
+        )
+    )
+    d, _ = merge(d, [f])
+    k, i = keys["G3"]
+    assert d["requirements"][k]["findings"][i]["dismissed"] is True
+
+
+def test_related_is_capped_and_counted():
+    from speclint.checks import Result
+    from speclint.spec_checks import RELATED, check_spec
+
+    rs = [
+        Result(Requirement(f"R{i}", f"The QWZ unit shall send frame {i}."), "en")
+        for i in range(10)
+    ]
+    check_spec(rs, {"undefined-acronym"})
+    for key, r in enumerate(rs):
+        (f,) = r.findings
+        assert len(f.related) == RELATED and f.related_count == 9
+        assert key not in [x["key"] for x in f.related]

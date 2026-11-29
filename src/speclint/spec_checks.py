@@ -35,15 +35,18 @@ def check_spec(results: list[Result], active: set[str]) -> None:
 
 def _add(results, hits: dict[int, list[tuple[int, int]]], rule: str) -> None:
     """hits: item key -> spans. Each finding relates to every other item with a hit."""
+    first = list(hits)[: RELATED + 1]  # enough to name RELATED others for any item
     for key, spans in hits.items():
-        related = [{"key": k, "id": results[k].req.id} for k in hits if k != key]
+        related = [{"key": k, "id": results[k].req.id} for k in first if k != key]
         text = results[key].req.text
         for s, e in spans:
-            results[key].findings.append(_finding(rule, text, s, e, related))
+            results[key].findings.append(
+                _finding(rule, text, s, e, related, len(hits) - 1)
+            )
 
 
-def _finding(rule, text, s, e, related) -> Finding:
-    return Finding(rule, text[s:e], s, e, related[:RELATED], related_count=len(related))
+def _finding(rule, text, s, e, related, count) -> Finding:
+    return Finding(rule, text[s:e], s, e, related[:RELATED], related_count=count)
 
 
 def _duplicate_pairs(toks: list[set[str]], t: float = 0.9) -> set[tuple[int, int]]:
@@ -79,7 +82,9 @@ def _duplicates(results) -> None:
     for key, rel in others.items():
         text = results[key].req.text
         related = [{"key": k, "id": results[k].req.id} for k in sorted(rel)]
-        results[key].findings.append(_finding("duplicate", text, 0, len(text), related))
+        results[key].findings.append(
+            _finding("duplicate", text, 0, len(text), related, len(related))
+        )
 
 
 def _acronyms(results) -> None:
