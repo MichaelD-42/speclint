@@ -307,3 +307,59 @@ def test_input_kind_is_classification_and_obligation_verb_wins():
     assert kinds[1]["kind"] == "requirement" and kinds[1]["model"] == "obligation verb"
     assert kinds[2] == {"model": "input", "kind": "requirement", "score": 1.0}
     assert d["summary"]["graded"] == 2
+
+
+def test_a_spec_wide_finding_confirmed_anywhere_is_confirmed_everywhere(tmp_path):
+    from speclint.profiles import load_profile
+
+    p = load_profile("customer")
+    p.labels = []
+    d = report(
+        check(
+            [Requirement(f"R{i}", f"The HVB shall report state {i}.") for i in range(4)]
+            + [
+                Requirement("D1", "The controller shall store the last ten errors."),
+                Requirement("D2", "The controller shall store the last ten errors!"),
+            ],
+            "en",
+            p,
+        ),
+        p,
+    )
+
+    def review(name, keys, verdict, rule="undefined-acronym"):
+        f = tmp_path / name
+        f.write_text(
+            json.dumps(
+                {
+                    "reviews": [
+                        {
+                            "key": k,
+                            "id": d["requirements"][k]["id"],
+                            "findings": [
+                                {
+                                    "index": 0,
+                                    "rule": rule,
+                                    "verdict": verdict,
+                                    "reason": "r",
+                                }
+                            ],
+                        }
+                        for k in keys
+                    ]
+                }
+            )
+        )
+        return f
+
+    d, _ = merge(
+        d,
+        [
+            review("a.json", [0, 1], "dismissed"),
+            review("b.json", [2, 3], "confirmed"),
+            review("c.json", [4], "dismissed", "duplicate"),
+            review("e.json", [5], "confirmed", "duplicate"),
+        ],
+    )
+    assert [r["findings"][0]["dismissed"] for r in d["requirements"]] == [False] * 6
+    assert [r["grade"] for r in d["requirements"][:4]] == ["A"] * 4

@@ -202,7 +202,9 @@ def read_needs_json(path: Path) -> list[Requirement]:
     picked = [
         n
         for n in needs.values()
-        if str(n.get("type", "")).lower() in types and not n.get("is_external")
+        if str(n.get("type", "")).lower() in types
+        and not n.get("is_external")
+        and n.get("id")
     ]
     # document order: by document, then line; needs without a location keep file order at the end
     picked.sort(

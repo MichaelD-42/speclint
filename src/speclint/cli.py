@@ -28,7 +28,10 @@ def text_report(doc: dict, verbose: bool) -> str:
         for f in r["findings"]:
             mark = " (dismissed)" if f.get("dismissed") else ""
             if rel := [x["id"] for x in f.get("related", [])]:
-                more = f", +{len(rel) - 5} more" if len(rel) > 5 else ""
+                n = f.get(
+                    "related_count", len(rel)
+                )  # 0.3.0 results store all of them, no count
+                more = f", +{n - 5} more" if n > 5 else ""
                 mark = f" (also {', '.join(rel[:5])}{more})" + mark
             out.append(
                 f'    {f["severity"]:<7} {f["rule"]:<22} {f["incose"]:<9} "{f["match"]}"  {f["message"]}{mark}'
@@ -101,16 +104,20 @@ def main(argv: list[str] | None = None) -> int:
     )
 
     a = p.parse_args(argv)
+    if a.cmd in ("batches", "merge"):
+        try:
+            doc = json.loads(a.results.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as e:
+            print(f"error: {a.results}: {e}", file=sys.stderr)
+            return 2
     if a.cmd == "batches":
         if a.size < 1:
             p.error("--size must be at least 1")
-        paths = batches(
-            json.loads(a.results.read_text(encoding="utf-8")), a.out, a.size, a.unsure
-        )
+        paths = batches(doc, a.out, a.size, a.unsure)
         print("\n".join(map(str, paths)) or "No findings to review.")
         return 0
     if a.cmd == "merge":
-        return main_merge(a.results, a.reviews, a.model)
+        return main_merge(a.results, doc, a.reviews, a.model)
 
     try:
         profile = load_profile(a.profile, a.ears)

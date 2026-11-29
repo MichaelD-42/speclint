@@ -32,7 +32,11 @@ def _rx(lang: str) -> dict[str, re.Pattern]:
     modal = "(?:" + "|".join(map(re.escape, e["modals"])) + ")"
     then = re.escape(e["then"])
     if lang == "en":
-        main = [rf"(?:^|,\s*)(?:({then})\s+)?the\s+[^,]+?\s+{modal}\b"]
+        main = [
+            rf"(?:^|,\s*)(?:({then})\s+)?the\s+[^,]+?\s+{modal}\b",
+            # no comma after the preamble: the last "the …" before the modal ("When the door opens the ECU shall")
+            rf"\s(?:({then})\s+)?the\s+(?:(?!\bthe\b)[^,])+?\s+{modal}\b",
+        ]
     else:  # "Das System muss …" or, after a preamble, ", (dann) muss das System …"
         main = [
             rf"^(?:der|die|das)\s+[^,]+?\s+{modal}\b",

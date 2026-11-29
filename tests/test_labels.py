@@ -275,3 +275,38 @@ def test_escalated_review_replaces_the_first_one(tmp_path):
     assert r2["classification"] == {"model": "sonnet", "kind": "requirement"}
     assert r2["review"] == {"model": "sonnet"} and r2["labels"] == {"safety": "no"}
     validate(d)
+
+
+def test_second_review_keeps_labels_it_does_not_set_validly(tmp_path):
+    d = doc("customer")
+    first = review(
+        tmp_path,
+        [
+            {
+                "key": 1,
+                "id": "R-1",
+                "findings": [],
+                "labels": {"domain": ["SW"], "safety": "yes", "security": "no"},
+            }
+        ],
+    )
+    d, _ = merge(d, [first])
+    (tmp_path / "s").mkdir()
+    second = review(
+        tmp_path / "s",
+        [
+            {
+                "key": 1,
+                "id": "R-1",
+                "findings": [],
+                "labels": {"safety": "maybe", "security": "yes"},
+            }
+        ],
+    )
+    d, problems = merge(d, [second], "sonnet")
+    assert d["requirements"][1]["labels"] == {
+        "domain": ["SW"],
+        "safety": "yes",
+        "security": "yes",
+    }
+    assert len(problems) == 1

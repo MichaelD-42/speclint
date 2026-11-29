@@ -270,6 +270,9 @@ def test_nothing_graded_gives_empty_summary():
     [
         ("en", "The supply voltage shall be 9 V to 16 V."),
         ("de", "Die Versorgungsspannung muss 9 V bis 16 V betragen."),
+        ("de", "Die Betriebstemperatur muss -40 °C bis +85 °C betragen."),
+        ("en", "The operating temperature shall be -40 °C to +85 °C."),
+        ("de", "Die Lagertemperatur muss −20 °C bis −5 °C betragen."),
     ],
 )
 def test_value_ranges_are_bounded(lang, text):
@@ -408,3 +411,18 @@ def test_percentage_of_a_population_is_not_a_missing_tolerance(lang, text):
 
 def test_plain_percentage_value_still_needs_a_tolerance():
     assert "missing-tolerance" in rules("Die Auslastung muss 80 % betragen.", "de")
+
+
+@pytest.mark.parametrize(
+    "lang,text",
+    [
+        ("de", "Die Spannung muss 12 V (±5 %) betragen."),
+        ("en", "The voltage shall be 12 V (± 0.5 V)."),
+        ("en", "The timeout shall be longer than 5 s."),
+        ("en", "The pulse shall be shorter than 5 ms."),
+        ("de", "Die Zeit muss länger als 5 s sein."),
+        ("de", "Der Impuls muss kürzer als 5 ms sein."),
+    ],
+)
+def test_parenthesized_tolerance_and_comparatives_bound_a_value(lang, text):
+    assert "missing-tolerance" not in rules(text, lang)

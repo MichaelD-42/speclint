@@ -8,13 +8,16 @@ from functools import cache
 from .checks import RULES, Finding, Result
 
 SPEC_RULES = {"undefined-acronym", "decimal-format", "unit-system", "duplicate"}
+RELATED = (
+    5  # related items stored per finding: all of them grow with the square of the spec
+)
 
 _ACRONYM = re.compile(r"(?<!\w)[A-ZÄÖÜ]{2,}\d*(?!\w)")
 _TOKENS = re.compile(r"\w+")
 _A = r"[A-ZÄÖÜ]{2,}\d*"
 # "Electronic Control Unit (ECU)", "ECU (Electronic Control Unit)", a glossary line "ECU: …"
 _EXPANDED = re.compile(
-    rf"\(({_A})\)|(?<!\w)({_A})\s+\(|^\s*({_A})\s*(?::|\s[–-])\s*\S"
+    rf"\(({_A})\)|(?<!\w)({_A})\s+\(\s*(\w)|^\s*({_A})\s*(?::|\s[–-])\s*\S"
 )  # dash needs a space: not "ECU-Software"
 
 
@@ -36,7 +39,11 @@ def _add(results, hits: dict[int, list[tuple[int, int]]], rule: str) -> None:
         related = [{"key": k, "id": results[k].req.id} for k in hits if k != key]
         text = results[key].req.text
         for s, e in spans:
-            results[key].findings.append(Finding(rule, text[s:e], s, e, related))
+            results[key].findings.append(_finding(rule, text, s, e, related))
+
+
+def _finding(rule, text, s, e, related) -> Finding:
+    return Finding(rule, text[s:e], s, e, related[:RELATED], related_count=len(related))
 
 
 def _duplicate_pairs(toks: list[set[str]], t: float = 0.9) -> set[tuple[int, int]]:
@@ -72,7 +79,7 @@ def _duplicates(results) -> None:
     for key, rel in others.items():
         text = results[key].req.text
         related = [{"key": k, "id": results[k].req.id} for k in sorted(rel)]
-        results[key].findings.append(Finding("duplicate", text, 0, len(text), related))
+        results[key].findings.append(_finding("duplicate", text, 0, len(text), related))
 
 
 def _acronyms(results) -> None:
@@ -88,9 +95,11 @@ def _acronyms(results) -> None:
             if m.group(0) not in known:
                 hits[m.group(0)][key].append(m.span())
     expanded = {
-        m.group(1) or m.group(2) or m.group(3)
+        m.group(1) or m.group(2) or m.group(4)
         for t in texts
         for m in _EXPANDED.finditer(t)
+        # "TSG (Türsteuergerät)" expands TSG, "TSG (Fahrerseite)" does not
+        if not m.group(2) or m.group(3).upper() == m.group(2)[0]
     }
     for acr, by_item in hits.items():
         if acr not in expanded:

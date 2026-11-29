@@ -117,3 +117,18 @@ def test_ears_with_profile_that_disables_ears_rule_does_not_crash(tmp_path):  # 
         lang="de",
     )
     assert ("ears-nonconforming", "muss") in hits
+
+
+@pytest.mark.parametrize("cmd", ["merge", "batches"])
+def test_unreadable_results_exit_2_and_stay_untouched(tmp_path, capsys, cmd):
+    results = tmp_path / "r.json"
+    results.write_text("{broken")
+    args = (
+        [str(tmp_path / "x.review.json")]
+        if cmd == "merge"
+        else ["--out", str(tmp_path / "b")]
+    )
+    assert main([cmd, str(results), *args]) == 2
+    assert "error:" in capsys.readouterr().err
+    assert results.read_text() == "{broken"
+    assert main([cmd, str(tmp_path / "missing.json"), *args]) == 2
