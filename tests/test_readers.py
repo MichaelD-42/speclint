@@ -359,3 +359,13 @@ def test_reqif_hierarchy_order_headings_and_object_type(tmp_path):
         ("LH-2", "Die Position liefert der Hall-Sensor.", "information"),
         ("o-x", "Outside the hierarchy.", ""),
     ]
+
+
+def test_needs_json_skips_needs_without_id(tmp_path):
+    p = tmp_path / "needs.json"
+    needs = {
+        "x": {"type": "req", "content": "The ECU shall start."},
+        "REQ_1": {"id": "REQ_1", "type": "req", "content": "The ECU shall log."},
+    }
+    p.write_text(needs_json(needs), encoding="utf-8")
+    assert [r.id for r in read(p)] == ["REQ_1"]

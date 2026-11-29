@@ -2,9 +2,11 @@
 
 import json
 import sys
+from collections import defaultdict
 from pathlib import Path
 
 from .checks import OBLIGATION, RULES, rescore
+from .spec_checks import RELATED, SPEC_RULES
 
 VERDICTS = {"confirmed", "dismissed"}
 KINDS = {"requirement", "information"}
@@ -62,6 +64,7 @@ def batches(
                                     "incose": f["incose"],
                                     "severity": f["severity"],
                                     "message": f["message"],
+                                    # a few texts are enough to judge; all of them grow with the square of the spec
                                     **(
                                         {
                                             "related": [
@@ -71,8 +74,11 @@ def batches(
                                                         x["key"]
                                                     ]["text"],
                                                 }
-                                                for x in f["related"]
-                                            ]
+                                                for x in f["related"][:RELATED]
+                                            ],
+                                            "related_count": f.get(
+                                                "related_count", len(f["related"])
+                                            ),
                                         }
                                         if f.get("related")
                                         else {}
@@ -170,9 +176,34 @@ def merge(
                 problems += [f"{path}: {req['id']}: {b}" for b in bad]
                 if req.get("classification", {}).get("kind") == "information":
                     req.pop("labels", None)  # information items get no labels
-                elif valid:
-                    req["labels"] = valid
+                elif valid:  # a later review (Sonnet) keeps what it doesn't validly set
+                    req["labels"] = {**req.get("labels", {}), **valid}
+    _align_spec_verdicts(reqs)
     return rescore(doc), problems
+
+
+def _align_spec_verdicts(reqs: list[dict]) -> None:
+    """A spec-wide finding spans batches, so separate reviewers judge it: confirmed for one item, confirmed for all."""
+    groups = defaultdict(list)
+    for key, r in enumerate(reqs):
+        for f in r["findings"]:
+            if f["rule"] not in SPEC_RULES:
+                continue
+            if (
+                f["rule"] == "duplicate"
+            ):  # shortcut: clusters of more than RELATED+1 items split into overlapping groups
+                group = frozenset([key, *(x["key"] for x in f.get("related", []))])
+            elif f["rule"] == "undefined-acronym":
+                group = f["match"]
+            else:  # decimal-format, unit-system: one style mismatch across the spec
+                group = None
+            groups[f["rule"], group].append(f)
+    for fs in groups.values():
+        if any(f.get("dismissed") is False for f in fs):
+            for f in fs:
+                if f.get("dismissed"):
+                    f["dismissed"] = False
+                    f["review_reason"] = "confirmed on another item with this finding"
 
 
 def _labels(given, requested: list[str]) -> tuple[dict, list[str]]:
@@ -202,11 +233,15 @@ def _labels(given, requested: list[str]) -> tuple[dict, list[str]]:
     return valid, bad
 
 
-def main_merge(results: Path, review_files: list[Path], model: str = "haiku") -> int:
-    doc, problems = merge(
-        json.loads(results.read_text(encoding="utf-8")), review_files, model
-    )
-    results.write_text(json.dumps(doc, ensure_ascii=False, indent=2), encoding="utf-8")
+def main_merge(
+    results: Path, doc: dict, review_files: list[Path], model: str = "haiku"
+) -> int:
+    doc, problems = merge(doc, review_files, model)
+    tmp = results.with_name(
+        results.name + ".tmp"
+    )  # an interrupted write must not truncate the results
+    tmp.write_text(json.dumps(doc, ensure_ascii=False, indent=2), encoding="utf-8")
+    tmp.replace(results)
     for p in problems:
         print(f"warning: {p}", file=sys.stderr)
     reviewed = sum(1 for r in doc["requirements"] if "review" in r)

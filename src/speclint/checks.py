@@ -83,8 +83,9 @@ class Finding:
     match: str
     start: int
     end: int
-    # whole-spec rules: the other affected items, [{"key", "id"}]
+    # whole-spec rules: the first few other affected items, [{"key", "id"}], and how many there are
     related: list[dict] = field(default_factory=list)
+    related_count: int = 0
     message: str = ""  # overrides the rule's message (EARS names what's missing)
 
     @property
@@ -170,7 +171,11 @@ def report(results: list[Result], profile=None) -> dict:
                         "end": f.end,
                         "severity": sev[f.rule],
                         **{k: f.spec[k] for k in ("category", "incose", "message")},
-                        **({"related": f.related} if f.related else {}),
+                        **(
+                            {"related": f.related, "related_count": f.related_count}
+                            if f.related
+                            else {}
+                        ),
                         **({"message": f.message} if f.message else {}),
                     }
                     for f in r.findings
@@ -273,8 +278,12 @@ def _bound_re(lang: str) -> re.Pattern:
 
 
 _RANGE_BEFORE = re.compile(r"\d\s*(?:-|–|\.\.|to|bis)\s*$", re.IGNORECASE)
-_RANGE_GAP = re.compile(r"\s*(-|–|\.\.|to|bis|and|und)\s*", re.IGNORECASE)
-_TOL_AFTER = re.compile(r"^\s*(?:±|\+/-|\+-|\+\s?\d)")  # "12 V +10 %/-5 %" too
+_RANGE_GAP = re.compile(
+    r"\s*(-|–|\.\.|to|bis|and|und)\s*[+−-]?", re.IGNORECASE
+)  # "-40 °C bis +85 °C"
+_TOL_AFTER = re.compile(
+    r"^\s*\(?\s*(?:±|\+/-|\+-|\+\s?\d)"
+)  # "12 V +10 %/-5 %" and "12 V (±5 %)" too
 _TOL_SECOND = re.compile(r"/\s*[+-]\s*$")  # the "-5 %" of "+10 %/-5 %"
 _PROPORTION = re.compile(r"\s+(?:of|der|des|aller|von)\b", re.IGNORECASE)
 _HUNDRED_PERCENT = re.compile(r"^100\s?%$")

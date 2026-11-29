@@ -55,7 +55,7 @@ With `-o results.json`, the same goes to one JSON file defined by [`schema/resul
 - **Vague timing:** immediately, promptly; sofort, unverzüglich, rechtzeitig.
 - **Weak obligations:** should, will, may; sollte, kann, wird (future). Binding is shall/must, muss.
 
-Across the whole spec, each finding goes on every item it affects and names the others as `related`:
+Across the whole spec, each finding goes on every item it affects and names up to five of the others as `related`, with their total in `related_count`:
 
 - **Unexpanded acronyms:** an acronym that is never written out ("Electronic Control Unit (ECU)", or a glossary line "ECU: …") anywhere in the run.
 - **Duplicates:** near-identical requirements (same words, at least five).
@@ -160,7 +160,7 @@ It reads ReqIF and ReqIFz in document order (the SPEC-HIERARCHY), with headings 
 
 ## Benchmarks
 
-On PROMISE_exp (969 English requirements), the rules run at about 950 requirements/s: `uv run python bench/promise.py` prints the hits per rule and random samples to check precision by hand, because PROMISE has no quality labels. Requirement vs information for items without an obligation verb is measured by `bench/classify_eval.py` on 70 EN/DE items. A Haiku subagent scores 97% there, against 51% for the plain rule "no obligation verb → information". A local zero-shot model (GLiClass) was tried and dropped: it scored 50% on this task, and 38% on PROMISE's 12 type classes. A local strands-decider 2B classifier (`--decider`) scored 87% at 38 items/s on an RTX 4070 Ti SUPER; most of its misses were headings, chapter introductions and notes it called requirements. Haiku stays, with escalation to Sonnet for the items it is unsure about. `uv run python bench/timing.py` times each stage (read, rules, whole-spec rules, report, batches and merge) at 100, 1,000 and 10,000 items. The rules run at about 1,100 items/s under `system`.
+On PROMISE_exp (969 English requirements), the rules run at about 950 requirements/s: `uv run python bench/promise.py` prints the hits per rule and random samples to check precision by hand, because PROMISE has no quality labels. Requirement vs information for items without an obligation verb is measured by `bench/classify_eval.py` on 70 EN/DE items. A Haiku subagent scores 97% there, against 51% for the plain rule "no obligation verb → information". A local zero-shot model (GLiClass) was tried and dropped: it scored 50% on this task, and 38% on PROMISE's 12 type classes. A local strands-decider 2B classifier scored 87% at 38 items/s on an RTX 4070 Ti SUPER; most of its misses were headings, chapter introductions and notes it called requirements. Haiku stays, with escalation to Sonnet for the items it is unsure about. `uv run python bench/timing.py` times each stage (read, rules, whole-spec rules, report, batches and merge) at 100, 1,000 and 10,000 items. The rules run at about 1,100 items/s under `system`.
 
 ## Development
 

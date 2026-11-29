@@ -23,6 +23,8 @@ from speclint.profiles import load_profile
             "While the vehicle is moving, when a door opens, the ECU shall warn the driver.",
             "complex",
         ),
+        ("en", "When the door opens the ECU shall unlock.", "event"),  # no comma
+        ("en", "If the voltage drops below 9 V then the ECU shall log.", "unwanted"),
         ("de", "Das Steuergerät muss den Fehler speichern.", "ubiquitous"),
         (
             "de",
@@ -66,6 +68,7 @@ def test_patterns(lang, text, pattern):
         ),  # no then
         ("en", "The ECU shall start and shall log.", "shall"),  # second shall
         ("en", "After start-up, the ECU shall log.", "After"),  # unknown preamble
+        ("en", "After start-up the ECU shall log.", "After"),
         ("de", "Das Steuergerät soll starten.", "Das"),
         (
             "de",

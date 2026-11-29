@@ -165,3 +165,29 @@ def test_duplicate_join_matches_brute_force():
         and len(toks[i] & toks[j]) / len(toks[i] | toks[j]) >= 0.9
     }
     assert brute and _duplicate_pairs(toks) == brute
+
+
+def test_parenthesis_that_is_not_an_expansion_does_not_define_an_acronym():
+    a, b = run("Das TSG (Fahrerseite) muss verriegeln.", "Das TSG muss schließen.")
+    assert hits(a, "undefined-acronym") and hits(b, "undefined-acronym")
+    rs = run("Das TSG (Türsteuergerät) muss verriegeln.", "Das TSG muss schließen.")
+    assert not any(hits(r, "undefined-acronym") for r in rs)
+
+
+def test_batches_send_at_most_five_related_texts(tmp_path):
+    d = doc(*[f"The HVB shall report state {i}." for i in range(8)])
+    (path,) = batches(d, tmp_path)
+    (f,) = json.loads(path.read_text())["requirements"][0]["findings"]
+    assert len(f["related"]) == 5 and f["related_count"] == 7
+
+
+def test_results_store_at_most_five_related_items(capsys):
+    from test_schema import validate
+
+    from speclint.cli import text_report
+
+    d = doc(*[f"The HVB shall report state {i}." for i in range(8)])
+    (f,) = hits(d["requirements"][0], "undefined-acronym")
+    assert len(f["related"]) == 5 and f["related_count"] == 7
+    assert "+2 more" in text_report(d, False)
+    validate(d)
